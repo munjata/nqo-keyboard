@@ -14,6 +14,9 @@ FONT_DEST_DIR="/usr/local/share/fonts/truetype/nko"
 ACTIVATE=false
 DRY_RUN=false
 
+# shellcheck source=activate.sh
+source "${SCRIPT_DIR}/activate.sh"
+
 show_help() {
     cat << 'EOF'
 Usage: sudo ./install-nko.sh [OPTIONS]
@@ -161,24 +164,11 @@ echo "=== [6/6] Desktop Activation ==="
 if [ "${ACTIVATE}" = true ]; then
     TARGET_USER="${SUDO_USER:-${USER:-}}"
     if [ -n "${TARGET_USER}" ] && [ "${TARGET_USER}" != "root" ]; then
-        TARGET_UID="$(id -u "${TARGET_USER}")"
         echo "Activating N'Ko layout for user '${TARGET_USER}'..."
-        
-        # Determine current input-sources
-        CURRENT_SOURCES=$(sudo -u "${TARGET_USER}" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${TARGET_UID}/bus" gsettings get org.gnome.desktop.input-sources sources 2>/dev/null || echo "@a(ss) []")
-        
-        if [[ "${CURRENT_SOURCES}" != *"('xkb', 'nqo')"* ]]; then
-            # Parse and append ('xkb', 'nqo')
-            if [[ "${CURRENT_SOURCES}" == "@a(ss) []" || "${CURRENT_SOURCES}" == "[]" ]]; then
-                NEW_SOURCES="[('xkb', 'nqo')]"
-            else
-                NEW_SOURCES="${CURRENT_SOURCES%]*}, ('xkb', 'nqo')]"
-            fi
-            sudo -u "${TARGET_USER}" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${TARGET_UID}/bus" gsettings set org.gnome.desktop.input-sources sources "${NEW_SOURCES}" 2>/dev/null || true
-            echo "Added ('xkb', 'nqo') to input sources for ${TARGET_USER}."
-        else
-            echo "N'Ko layout is already present in GNOME input sources for ${TARGET_USER}."
-        fi
+        activate_nko "${TARGET_USER}" ||
+            echo "Activation failed. Add N'Ko in GNOME Settings -> Keyboard -> Input Sources." >&2
+    else
+        echo "No non-root user to activate for. Add N'Ko in GNOME Settings -> Keyboard -> Input Sources."
     fi
 else
     echo "To activate immediately, you can add 'N\'Ko (Mandenkan)' in GNOME Settings -> Keyboard -> Input Sources,"

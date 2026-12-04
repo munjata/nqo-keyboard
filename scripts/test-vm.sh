@@ -120,7 +120,7 @@ if [ "${MODE}" = "container" ]; then
         -w /workspace \
         ubuntu:24.04 bash -euo pipefail << 'CONTAINER_EOF'
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -y >/dev/null
+apt-get update -y </dev/null >/dev/null
 apt-get install -y --no-install-recommends \
     python3 \
     x11-xkb-utils \
@@ -129,7 +129,7 @@ apt-get install -y --no-install-recommends \
     libxkbregistry0 \
     fontconfig \
     sudo \
-    >/dev/null
+    </dev/null >/dev/null
 
 echo "--- 1. Testing Symbols & Rules in Dry-Run ---"
 ./install-nko.sh --dry-run
@@ -144,7 +144,7 @@ echo "--- 4. Verifying System-wide Registration ---"
 python3 tests/verify.py --check-installed
 
 echo "--- 5. Simulating Package Upgrade (xkb-data reinstall) ---"
-apt-get install --reinstall -y xkb-data >/dev/null
+apt-get install --reinstall -y xkb-data </dev/null >/dev/null
 
 echo "--- 6. Verifying APT Hook Resilience after Upgrade ---"
 python3 tests/verify.py --check-installed
@@ -219,7 +219,7 @@ EOF
 
     echo "Waiting for VM network address..."
     VM_IP=""
-    for i in {1..60}; do
+    for _ in {1..60}; do
         VM_IP=$(virsh domifaddr "${VM_NAME}" 2>/dev/null | grep -Eo '([0-9]{1,3}\.){3}[0-9]{1,3}' | head -n1 || true)
         if [ -n "${VM_IP}" ]; then
             break
@@ -235,7 +235,7 @@ EOF
     echo "VM active at IP: ${VM_IP}. Waiting for SSH service to become ready..."
     SSH_OPTS=(-i "${SSH_KEY}" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3)
 
-    for i in {1..45}; do
+    for _ in {1..45}; do
         if ssh "${SSH_OPTS[@]}" "testuser@${VM_IP}" "cloud-init status --wait" >/dev/null 2>&1; then
             break
         fi
@@ -263,7 +263,7 @@ echo "=== [VM Test 4/6] Verifying System Registration ==="
 python3 tests/verify.py --check-installed
 
 echo "=== [VM Test 5/6] Simulating OS Package Upgrade (xkb-data reinstall) ==="
-sudo DEBIAN_FRONTEND=noninteractive apt-get install --reinstall -y xkb-data
+sudo DEBIAN_FRONTEND=noninteractive apt-get install --reinstall -y xkb-data </dev/null
 echo "Verifying APT Hook Resilience after Upgrade..."
 python3 tests/verify.py --check-installed
 

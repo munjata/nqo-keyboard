@@ -129,6 +129,7 @@ sudo ./uninstall-nko.sh
 ├── evdev-snippet.xml       # Modular layout registration snippet
 ├── patch-xkb.py            # Idempotent XML & rules patcher with pre-validation
 ├── install-nko.sh          # Non-destructive installer with APT hook setup
+├── activate.sh             # GNOME input source activation (used by --activate)
 ├── uninstall-nko.sh        # Clean system uninstaller
 ├── NotoSansNKo-Regular.ttf # N'Ko font fallback
 ├── Vagrantfile             # Libvirt VM configuration for clean testing
