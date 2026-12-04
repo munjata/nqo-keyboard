@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck --severity=warning install-nko.sh uninstall-nko.sh activate.sh scripts/test-vm.sh
+
+  install:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu: ["22.04", "24.04", "26.04"]
+    container: ubuntu:${{ matrix.ubuntu }}
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install prerequisites
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            python3 x11-xkb-utils xkb-data libxkbcommon0 libxkbregistry0 fontconfig sudo
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: python3 tests/verify.py -v
+      - name: Installer dry run
+        run: ./install-nko.sh --dry-run
+      - name: Install
+        run: ./install-nko.sh
+      - name: Check installed
+        run: python3 tests/verify.py --check-installed
+      - name: Unit tests with the layout installed
+        run: python3 tests/verify.py -v
+      - name: Reinstall xkb-data
+        run: apt-get install --reinstall -y xkb-data
+      - name: Check the APT hook restored the layout
+        run: python3 tests/verify.py --check-installed
+      - name: Uninstall
+        run: ./uninstall-nko.sh
+      - name: Check uninstalled
+        run: python3 tests/verify.py --check-uninstalled

@@ -46,7 +46,7 @@ xkb_symbols "nqo" {
     key <AC07> { [ U07DE ] }; // ߞ (Ka)
     key <AC08> { [ U07DF, U07E0 ] }; // ߟ (La), ߠ (Na Woloso)
     key <AC09> { [ U07E1, colon ] }; // ߡ (Ma), :
-    key <AC10> { [ U07E3, quotedbl ] }; // ߣ (Na), "
+    key <AC10> { [ U07E3, quotedbl, U061B ] }; // ߣ (Na), ", ؛ (Arabic semicolon)
     key <AC11> { [ U07E5, slash ] }; // ߥ (Wa), /
     key <BKSL> { [ U07D7, U07E9 ] }; // ߗ (Cha), ߩ (Jona Cha)
 
@@ -58,7 +58,7 @@ xkb_symbols "nqo" {
     key <AB05> { [ U07D2, U07F7 ] }; // ߒ (Letter N), ߷ (Gbakurunen)
     key <AB06> { [ U07DD ] }; // ߝ (Fa)
     key <AB07> { [ U07D9, U07DA, U07EA ] }; // ߙ (Ra), ߚ (Rra), ߪ (Jona Ra)
-    key <AB08> { [ U07E2, U07F8 ] }; // ߢ (Nya), ߸ (N'Ko comma)
+    key <AB08> { [ U07E2, U07F8, U060C ] }; // ߢ (Nya), ߸ (N'Ko comma), ، (Arabic comma)
     key <AB09> { [ U07DC, period ] }; // ߜ (Gba), .
     key <AB10> { [ U07E4, U061F ] }; // ߤ (Ha), ؟ (Arabic question mark)
 

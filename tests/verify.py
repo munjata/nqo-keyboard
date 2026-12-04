@@ -26,6 +26,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SYMBOLS_FILE = REPO_ROOT / "nqo"
 SNIPPET_FILE = REPO_ROOT / "evdev-snippet.xml"
 PATCHER_SCRIPT = REPO_ROOT / "patch-xkb.py"
+ACTIVATE_SCRIPT = REPO_ROOT / "activate.sh"
 SYSTEM_RULES_DIR = Path("/usr/share/X11/xkb/rules")
 
 
@@ -179,6 +180,16 @@ xkb_keymap {{
         except OSError:
             self.skipTest("libxkbregistry.so.0 not available")
 
+        # Pointer-returning functions need restype, or ctypes truncates to int.
+        rxkb.rxkb_context_new.restype = ctypes.c_void_p
+        rxkb.rxkb_context_new.argtypes = [ctypes.c_int]
+        rxkb.rxkb_context_include_path_append.restype = ctypes.c_bool
+        rxkb.rxkb_context_include_path_append.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
+        rxkb.rxkb_layout_first.restype = ctypes.c_void_p
+        rxkb.rxkb_layout_first.argtypes = [ctypes.c_void_p]
+        rxkb.rxkb_context_unref.restype = ctypes.c_void_p
+        rxkb.rxkb_context_unref.argtypes = [ctypes.c_void_p]
+
         rxkb.rxkb_layout_get_name.restype = ctypes.c_char_p
         rxkb.rxkb_layout_get_name.argtypes = [ctypes.c_void_p]
         rxkb.rxkb_layout_get_description.restype = ctypes.c_char_p
@@ -187,7 +198,7 @@ xkb_keymap {{
         rxkb.rxkb_layout_get_variant.argtypes = [ctypes.c_void_p]
         rxkb.rxkb_layout_next.restype = ctypes.c_void_p
         rxkb.rxkb_layout_next.argtypes = [ctypes.c_void_p]
-        rxkb.rxkb_context_parse.restype = ctypes.c_int
+        rxkb.rxkb_context_parse.restype = ctypes.c_bool
         rxkb.rxkb_context_parse.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
 
         with tempfile.TemporaryDirectory() as td:
@@ -195,6 +206,13 @@ xkb_keymap {{
             rules_dir = mock_dir / "rules"
             rules_dir.mkdir()
             shutil.copy2(SYSTEM_RULES_DIR / "evdev.xml", rules_dir / "evdev.xml")
+
+            # The system file may already list nqo (installed copy): strip it
+            # so that only the repository snippet can satisfy the assertions.
+            subprocess.run(
+                [sys.executable, str(PATCHER_SCRIPT), "remove", "--rules-dir", str(rules_dir)],
+                check=True,
+            )
 
             subprocess.run(
                 [
@@ -209,10 +227,12 @@ xkb_keymap {{
                 check=True,
             )
 
-            ctx = rxkb.rxkb_context_new(0)
+            no_default_includes = 1  # RXKB_CONTEXT_NO_DEFAULT_INCLUDES
+            ctx = rxkb.rxkb_context_new(no_default_includes)
+            self.assertTrue(ctx, "rxkb_context_new failed")
             rxkb.rxkb_context_include_path_append(ctx, str(mock_dir).encode())
             ok = rxkb.rxkb_context_parse(ctx, b"evdev")
-            self.assertEqual(ok, 1, "rxkb_context_parse failed")
+            self.assertTrue(ok, "rxkb_context_parse failed")
 
             l = rxkb.rxkb_layout_first(ctx)
             found = []
@@ -229,6 +249,7 @@ xkb_keymap {{
                         )
                     )
                 l = rxkb.rxkb_layout_next(l)
+            rxkb.rxkb_context_unref(ctx)
 
             self.assertTrue(
                 any(item[0] == "nqo" and item[1] is None for item in found),
@@ -238,6 +259,63 @@ xkb_keymap {{
                 any(item[0] == "nqo" and item[1] == "bam" for item in found),
                 f"Variant bam not found in rxkb: {found}",
             )
+
+
+class TestActivation(unittest.TestCase):
+    """Run activate.sh against a fake gsettings; the real session is untouched."""
+
+    FAKE = r"""
+source "$1"
+user_gsettings() {
+    case "$2" in
+        get) [ "$MODE" != get-fails ] || return 1; cat "$STORE" ;;
+        set) [ "$MODE" != set-fails ] || return 1
+             [ "$MODE" = set-ignored ] || printf '%s\n' "$5" > "$STORE" ;;
+    esac
+}
+activate_nko tester
+"""
+
+    def activate(self, current, keyboard="", mode="ok"):
+        with tempfile.TemporaryDirectory() as td:
+            store = Path(td) / "sources"
+            store.write_text(current + "\n")
+            defaults = Path(td) / "keyboard"
+            defaults.write_text(keyboard)
+            env = dict(os.environ, STORE=str(store), MODE=mode, KEYBOARD_DEFAULTS=str(defaults))
+            res = subprocess.run(
+                ["bash", "-c", self.FAKE, "bash", str(ACTIVATE_SCRIPT)],
+                env=env, capture_output=True, text=True,
+            )
+            return res.returncode, store.read_text().strip()
+
+    def test_appends_to_existing_sources(self):
+        code, value = self.activate("[('xkb', 'us'), ('ibus', 'mozc-jp')]")
+        self.assertEqual(code, 0)
+        self.assertEqual(value, "[('xkb', 'us'), ('ibus', 'mozc-jp'), ('xkb', 'nqo')]")
+
+    def test_empty_list_keeps_system_layouts(self):
+        keyboard = 'XKBLAYOUT="us,ml"\nXKBVARIANT=",us-intl"\n'
+        code, value = self.activate("@a(ss) []", keyboard)
+        self.assertEqual(code, 0)
+        self.assertEqual(value, "[('xkb', 'us'), ('xkb', 'ml+us-intl'), ('xkb', 'nqo')]")
+
+    def test_empty_list_without_system_layout_keeps_us(self):
+        code, value = self.activate("@a(ss) []")
+        self.assertEqual(code, 0)
+        self.assertEqual(value, "[('xkb', 'us'), ('xkb', 'nqo')]")
+
+    def test_already_present_is_unchanged(self):
+        current = "[('xkb', 'nqo')]"
+        self.assertEqual(self.activate(current), (0, current))
+
+    def test_failures_are_reported_and_change_nothing(self):
+        current = "[('xkb', 'fr')]"
+        for mode in ["get-fails", "set-fails", "set-ignored"]:
+            with self.subTest(mode=mode):
+                code, value = self.activate(current, mode=mode)
+                self.assertNotEqual(code, 0)
+                self.assertEqual(value, current)
 
 
 def check_system_installed():

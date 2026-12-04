@@ -18,6 +18,25 @@ A native, robust, and cleanly integrated keyboard layout for the **N'Ko language
 
 ---
 
+## Design Principles
+
+This layout was designed by hand by a daily N'Ko writer. Letter positions were chosen after analysing the frequency of letters across the whole N'Ko dictionary.
+
+- **Alternating hands**: N'Ko words are usually built from consonant + vowel pairs. Consonants are typed with the **right hand** and vowels with the **left hand**, so both hands share the work.
+- **Vowels under the left hand**: ߋ ߍ ߌ ߊ ߐ are on the home row (<kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd>), with ߎ and ߏ just above (<kbd>E</kbd> <kbd>R</kbd>).
+- **Made for N'Ko, not mapped onto another alphabet**: the idea is comparable to what Dvorak did for the Latin alphabet.
+
+Ubuntu also ships an N'Ko layout, **N'Ko (AZERTY)** (`gn`). This project provides a different, ergonomics-first arrangement, listed as **N'Ko (Mandenkan)**.
+
+Key names above refer to the physical keys of a US QWERTY keyboard.
+
+| Punctuation | Keys |
+| --- | --- |
+| `،` Arabic comma | <kbd>AltGr</kbd> + <kbd>,</kbd> |
+| `؛` Arabic semicolon | <kbd>AltGr</kbd> + <kbd>;</kbd> |
+
+---
+
 ## Keyboard Layout Preview
 
 ![N'Ko Keyboard Layout](images/keyboard-layout.png)
@@ -129,6 +148,7 @@ sudo ./uninstall-nko.sh
 ├── evdev-snippet.xml       # Modular layout registration snippet
 ├── patch-xkb.py            # Idempotent XML & rules patcher with pre-validation
 ├── install-nko.sh          # Non-destructive installer with APT hook setup
+├── activate.sh             # GNOME input source activation (used by --activate)
 ├── uninstall-nko.sh        # Clean system uninstaller
 ├── NotoSansNKo-Regular.ttf # N'Ko font fallback
 ├── Vagrantfile             # Libvirt VM configuration for clean testing
